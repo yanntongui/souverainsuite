@@ -1,0 +1,71 @@
+# Roundcube - Phase 2
+# docker-compose.yml
+
+
+
+services:
+  # ============================================
+  # ROUNDCUBE - Client email
+  # ============================================
+  roundcube:
+    image: roundcube/roundcubemail:1.6-apache
+    container_name: souverainsuite-roundcube
+    restart: unless-stopped
+    extra_hosts:
+      - "mail.souverainsuite.local:host-gateway"
+    environment:
+      - ROUNDCUBEMAIL_DB_TYPE=pgsql
+      - ROUNDCUBEMAIL_DB_DSN=pgsql://${ROUNDCLUBE_DB_USER:-roundcube}:${ROUNDCLUBE_DB_PASSWORD:-roundcube_password}@roundcube-db:5432/roundcube
+      - ROUNDCUBEMAIL_SKIN=elastic
+      - ROUNDCUBEMAIL_DEFAULT_HOST=ssl://${IMAP_HOST:-imap.souverainsuite.local}
+      - ROUNDCUBEMAIL_DEFAULT_PORT=993
+      - ROUNDCUBEMAIL_SMTP_SERVER=ssl://${SMTP_HOST:-smtp.souverainsuite.local}
+      - ROUNDCUBEMAIL_SMTP_PORT=465
+      - ROUNDCUBEMAIL_PLUGINS=calendar,password,enigma,zipdownload
+      - PHP_MEMORY_LIMIT=256M
+      - PHP_UPLOAD_MAX_FILESIZE=50M
+      - PHP_POST_MAX_SIZE=50M
+    volumes:
+      - roundcube-data:/var/www/html
+      - roundcube-logs:/var/log/apache2
+    networks:
+      - souverainsuite-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.roundcube.rule=Host(`mail.souverainsuite.local`)"
+      - "traefik.http.routers.roundcube.entrypoints=websecure"
+      - "traefik.http.routers.roundcube.tls=true"
+      - "traefik.http.services.roundcube.loadbalancer.server.port=80"
+
+  # ============================================
+  # POSTGRESQL - Base de données Roundcube
+  # ============================================
+  roundcube-db:
+    image: postgres:16-alpine
+    container_name: souverainsuite-roundcube-db
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=roundcube
+      - POSTGRES_USER=${ROUNDCLUBE_DB_USER:-roundcube}
+      - POSTGRES_PASSWORD=${ROUNDCLUBE_DB_PASSWORD:-roundcube_password}
+    volumes:
+      - roundcube-db-data:/var/lib/postgresql/data
+    networks:
+      - souverainsuite-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${ROUNDCLUBE_DB_USER:-roundcube}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  souverainsuite-network:
+    external: true
+
+volumes:
+  roundcube-data:
+    name: souverainsuite-roundcube-data
+  roundcube-logs:
+    name: souverainsuite-roundcube-logs
+  roundcube-db-data:
+    name: souverainsuite-roundcube-db

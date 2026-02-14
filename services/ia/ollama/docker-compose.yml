@@ -1,0 +1,45 @@
+# Ollama - Phase 5
+# docker-compose.yml
+
+version: '3.8'
+
+services:
+  # ============================================
+  # OLLAMA - LLM local
+  # ============================================
+  ollama:
+    image: ollama/ollama:latest
+    container_name: souverainsuite-ollama
+    restart: unless-stopped
+    extra_hosts:
+      - "ai.souverainsuite.local:host-gateway"
+    environment:
+      - OLLAMA_HOST=0.0.0.0:11434
+      - OLLAMA_MODELS=/models
+      - OLLAMA_NUM_PARALLEL=2
+      - OLLAMA_MAX_LOADED_MODELS=1
+    volumes:
+      - ollama-models:/models
+    networks:
+      - souverainsuite-network
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.ollama.rule=Host(`ai.souverainsuite.local`)"
+      - "traefik.http.routers.ollama.entrypoints=websecure"
+      - "traefik.http.routers.ollama.tls=true"
+      - "traefik.http.services.ollama.loadbalancer.server.port=11434"
+
+networks:
+  souverainsuite-network:
+    external: true
+
+volumes:
+  ollama-models:
+    name: souverainsuite-ollama-models

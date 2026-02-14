@@ -1,0 +1,171 @@
+{
+  "id": "souverain-suite",
+  "realm": "souverain-suite",
+  "enabled": true,
+  "displayName": "SouverainSuite",
+  "displayNameHtml": "<div class=\"kc-logo-text\"><span>SouverainSuite</span></div>",
+  "accessTokenLifespan": 300,
+  "accessCodeLifespan": 60,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "offlineSessionIdleTimeout": 2592000,
+  "offlineSessionMaxLifespan": 5184000,
+  "clientSessionIdleTimeout": 0,
+  "clientSessionMaxLifespan": 0,
+  "clientOfflineSessionIdleTimeout": 0,
+  "clientOfflineSessionMaxLifespan": 0,
+  "accessCodeLifespanUserAction": 300,
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "maxFailureWaitSeconds": 900,
+  "minimumQuickLoginWaitSeconds": 60,
+  "waitIncrementSeconds": 60,
+  "quickLoginCheckMilliSeconds": 1000,
+  "maxDeltaTimeSeconds": 43200,
+  "failureFactor": 30,
+  "roles": {
+    "realm": [
+      {
+        "name": "default-roles",
+        "description": "${role_default-roles}",
+        "composite": true,
+        "composites": {
+          "realm": ["offline_access", "uma_authorization"],
+          "client": {
+            "account": ["manage-account", "view-profile"]
+          }
+        }
+      },
+      {
+        "name": "offline_access",
+        "description": "${role_offline-access}"
+      },
+      {
+        "name": "uma_authorization",
+        "description": "${role_uma_authorization}"
+      },
+      {
+        "name": "admin",
+        "description": "Administrator"
+      },
+      {
+        "name": "user",
+        "description": "Standard User"
+      },
+      {
+        "name": "citizen",
+        "description": "Citizen - Limited access"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "portal",
+      "name": "SouverainSuite Portal",
+      "enabled": true,
+      "alwaysDisplayInConsole": false,
+      "clientAuthenticatorType": "client-secret",
+      "redirectUris": [
+        "https://souverainsuite.local/*",
+        "https://api.souverainsuite.local/*"
+      ],
+      "webOrigins": [
+        "https://souverainsuite.local",
+        "https://api.souverainsuite.local"
+      ],
+      "publicClient": false,
+      "bearerOnly": false,
+      "consentRequired": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": true,
+      "authorizationServicesEnabled": false,
+      "defaultRoles": ["uma_authorization", "offline_access"],
+      "defaultClientScopes": [
+        "web-origins",
+        "profile",
+        "roles",
+        "email"
+      ],
+      "optionalClientScopes": [
+        "address",
+        "phone",
+        "offline_access",
+        "microprofile-jwt"
+      ],
+      "secret": "portal_client_secret_change_me"
+    },
+    {
+      "clientId": "nextcloud",
+      "name": "Nextcloud",
+      "enabled": true,
+      "redirectUris": ["https://cloud.souverainsuite.local/*"],
+      "webOrigins": ["https://cloud.souverainsuite.local"],
+      "publicClient": false,
+      "bearerOnly": false,
+      "consentRequired": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "secret": "nextcloud_client_secret_change_me"
+    },
+    {
+      "clientId": "matrix",
+      "name": "Matrix/Synapse",
+      "enabled": true,
+      "redirectUris": ["https://chat.souverainsuite.local/*"],
+      "webOrigins": ["https://chat.souverainsuite.local"],
+      "publicClient": false,
+      "bearerOnly": true,
+      "consentRequired": false,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "secret": "matrix_client_secret_change_me"
+    },
+    {
+      "clientId": "openproject",
+      "name": "OpenProject",
+      "enabled": true,
+      "redirectUris": ["https://project.souverainsuite.local/*"],
+      "webOrigins": ["https://project.souverainsuite.local"],
+      "publicClient": false,
+      "bearerOnly": false,
+      "consentRequired": false,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "secret": "openproject_client_secret_change_me"
+    }
+  ],
+  "users": [
+    {
+      "username": "admin",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "admin@souverainsuite.local",
+      "firstName": "Administrator",
+      "lastName": "SouverainSuite",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin_password_change_me",
+          "temporary": true
+        }
+      ],
+      "realmRoles": ["admin", "default-roles"]
+    }
+  ],
+  "loginTheme": "souverain",
+  "accountTheme": "souverain",
+  "adminTheme": "souverain",
+  "emailTheme": "souverain"
+}

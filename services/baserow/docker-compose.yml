@@ -1,0 +1,84 @@
+# Baserow - Phase 4
+# docker-compose.yml
+
+
+
+services:
+  # ============================================
+  # BASEROW - No-code platform
+  # ============================================
+  baserow:
+    image: baserow/baserow:1.37.0
+    container_name: souverainsuite-baserow
+    restart: unless-stopped
+    extra_hosts:
+      - "apps.souverainsuite.local:host-gateway"
+    environment:
+      - BASEROW_PUBLIC_URL=https://apps.souverainsuite.local
+      - BASEROW_SECRET_KEY=${BASEROW_SECRET:-baserow_secret_change_me}
+      - BASEROW_DATABASE_PASSWORD=${BASEROW_DB_PASSWORD:-baserow_password}
+      - BASEROW_REDIS_PASSWORD=${BASEROW_REDIS_PASSWORD:-baserow_redis_password}
+      - BASEROW_EMAIL_ENABLED=true
+      - BASEROW_EMAIL_FROM=support@souverainsuite.local
+      - BASEROW_SMTP_HOST=${SMTP_HOST:-localhost}
+      - BASEROW_SMTP_PORT=587
+      - BASEROW_SMTP_USER=${SMTP_USER:-}
+      - BASEROW_SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - BASEROW_SMTP_USE_TLS=true
+      - WEBFRONT_PORT=80
+    volumes:
+      - baserow-data:/data
+    networks:
+      - souverainsuite-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.baserow.rule=Host(`apps.souverainsuite.local`)"
+      - "traefik.http.routers.baserow.entrypoints=websecure"
+      - "traefik.http.routers.baserow.tls=true"
+      - "traefik.http.services.baserow.loadbalancer.server.port=80"
+
+  # ============================================
+  # POSTGRESQL - Base de données Baserow
+  # ============================================
+  baserow-db:
+    image: postgres:16-alpine
+    container_name: souverainsuite-baserow-db
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=baserow
+      - POSTGRES_USER=baserow
+      - POSTGRES_PASSWORD=${BASEROW_DB_PASSWORD:-baserow_password}
+    volumes:
+      - baserow-db-data:/var/lib/postgresql/data
+    networks:
+      - souverainsuite-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U baserow"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ============================================
+  # REDIS - Cache Baserow
+  # ============================================
+  baserow-redis:
+    image: redis:7-alpine
+    container_name: souverainsuite-baserow-redis
+    restart: unless-stopped
+    command: redis-server --requirepass ${BASEROW_REDIS_PASSWORD:-baserow_redis_password}
+    volumes:
+      - baserow-redis-data:/data
+    networks:
+      - souverainsuite-network
+
+networks:
+  souverainsuite-network:
+    external: true
+
+volumes:
+  baserow-data:
+    name: souverainsuite-baserow-data
+  baserow-db-data:
+    name: souverainsuite-baserow-db
+  baserow-redis-data:
+    name: souverainsuite-baserow-redis

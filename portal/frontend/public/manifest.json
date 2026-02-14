@@ -1,0 +1,22 @@
+{
+  "name": "SouverainSuite",
+  "short_name": "SouverainSuite",
+  "description": "Suite Numérique Souveraine - Workspace numérique souverain pour les administrations, entreprises et universités africaines",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1A365D",
+  "theme_color": "#1A365D",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+# XWiki - Phase 4
+# docker-compose.yml
+
+
+
+services:
+  # ============================================
+  # XWIKI - Base de connaissances
+  # ============================================
+  xwiki:
+    image: xwiki:16-mysql-tomcat
+    container_name: souverainsuite-xwiki
+    restart: unless-stopped
+    extra_hosts:
+      - "wiki.souverainsuite.local:host-gateway"
+    environment:
+      - DB_USER=${XWIKI_DB_USER:-xwiki}
+      - DB_PASSWORD=${XWIKI_DB_PASSWORD:-xwiki_password}
+      - DB_HOST=xwiki-db
+      - DB_DATABASE=xwiki
+      - XWIKI_URL=https://wiki.souverainsuite.local
+      - CATALINA_OPTS=-Xmx1024m -XX:MaxMetaspace=512m
+    volumes:
+      - xwiki-data:/usr/local/xwiki
+    networks:
+      - souverainsuite-network
+    depends_on:
+      xwiki-db:
+        condition: service_healthy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.xwiki.rule=Host(`wiki.souverainsuite.local`)"
+      - "traefik.http.routers.xwiki.entrypoints=websecure"
+      - "traefik.http.routers.xwiki.tls=true"
+      - "traefik.http.services.xwiki.loadbalancer.server.port:8080"
+
+  # ============================================
+  # MYSQL - Base de données XWiki
+  # ============================================
+  xwiki-db:
+    image: mysql:8.0
+    container_name: souverainsuite-xwiki-db
+    restart: unless-stopped
+    environment:
+      - MYSQL_ROOT_PASSWORD=${XWIKI_ROOT_PASSWORD:-xwiki_root_password}
+      - MYSQL_DATABASE=xwiki
+      - MYSQL_USER=${XWIKI_DB_USER:-xwiki}
+      - MYSQL_PASSWORD=${XWIKI_DB_PASSWORD:-xwiki_password}
+    volumes:
+      - xwiki-db-data:/var/lib/mysql
+    networks:
+      - souverainsuite-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  souverainsuite-network:
+    external: true
+
+volumes:
+  xwiki-data:
+    name: souverainsuite-xwiki-data
+  xwiki-db-data:
+    name: souverainsuite-xwiki-db

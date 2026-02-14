@@ -1,0 +1,110 @@
+# Nextcloud + ONLYOFFICE - Phase 2
+# docker-compose.yml
+
+
+
+services:
+  # ============================================
+  # POSTGRESQL - Base de données Nextcloud
+  # ============================================
+  nextcloud-db:
+    image: postgres:16-alpine
+    container_name: souverainsuite-nextcloud-db
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=nextcloud
+      - POSTGRES_USER=${NEXTCLOUD_DB_USER:-nextcloud}
+      - POSTGRES_PASSWORD=${NEXTCLOUD_DB_PASSWORD:-nextcloud_secure_password}
+    volumes:
+      - nextcloud-db-data:/var/lib/postgresql/data
+    networks:
+      - souverainsuite-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${NEXTCLOUD_DB_USER:-nextcloud}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ============================================
+  # NEXTCLOUD - Stockage et fichiers
+  # ============================================
+  nextcloud:
+    image: nextcloud:30-apache
+    container_name: souverainsuite-nextcloud
+    restart: unless-stopped
+    extra_hosts:
+      - "cloud.souverainsuite.local:host-gateway"
+      - "docs.souverainsuite.local:host-gateway"
+    environment:
+      - NEXTCLOUD_DB_TYPE=pgsql
+      - NEXTCLOUD_DB_NAME=nextcloud
+      - NEXTCLOUD_DB_USER=${NEXTCLOUD_DB_USER:-nextcloud}
+      - NEXTCLOUD_DB_PASSWORD=${NEXTCLOUD_DB_PASSWORD:-nextcloud_secure_password}
+      - NEXTCLOUD_DB_HOST=nextcloud-db
+      - NEXTCLOUD_ADMIN_USER=${NEXTCLOUD_ADMIN_USER:-admin}
+      - NEXTCLOUD_ADMIN_PASSWORD=${NEXTCLOUD_ADMIN_PASSWORD:-admin_password}
+      - NEXTCLOUD_TRUSTED_DOMAINS=cloud.souverainsuite.local
+      - OVERWRITEPROTOCOL=https
+      - OVERWRITEHOST=cloud.souverainsuite.local
+      - OVERWRITEBASEURL=https://cloud.souverainsuite.local
+    volumes:
+      - nextcloud-data:/var/www/html
+      - nextcloud-apps:/var/www/html/custom_apps
+      - nextcloud-config:/var/www/html/config
+      - nextcloud-assets:/var/www/html/assets
+    networks:
+      - souverainsuite-network
+    depends_on:
+      nextcloud-db:
+        condition: service_healthy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.nextcloud.rule=Host(`cloud.souverainsuite.local`)"
+      - "traefik.http.routers.nextcloud.entrypoints=websecure"
+      - "traefik.http.routers.nextcloud.tls=true"
+      - "traefik.http.services.nextcloud.loadbalancer.server.port=80"
+
+  # ============================================
+  # ONLYOFFICE DOCS - Édition collaborative
+  # ============================================
+  onlyoffice-docs:
+    image: onlyoffice/documentserver:8.1.0
+    container_name: souverainsuite-onlyoffice
+    restart: unless-stopped
+    extra_hosts:
+      - "docs.souverainsuite.local:host-gateway"
+    environment:
+      - JWT_SECRET=${ONLYOFFICE_JWT_SECRET:-onlyoffice_jwt_secret_change_me}
+      - JWT_ENABLED=true
+      - WOPI_ENABLED=true
+    volumes:
+      - onlyoffice-data:/var/www/onlyoffice/Data
+      - onlyoffice-cache:/var/www/onlyoffice/documentserver/cache
+    networks:
+      - souverainsuite-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.onlyoffice.rule=Host(`docs.souverainsuite.local`)"
+      - "traefik.http.routers.onlyoffice.entrypoints=websecure"
+      - "traefik.http.routers.onlyoffice.tls=true"
+      - "traefik.http.services.onlyoffice.loadbalancer.server.port=80"
+
+networks:
+  souverainsuite-network:
+    external: true
+
+volumes:
+  nextcloud-db-data:
+    name: souverainsuite-nextcloud-db
+  nextcloud-data:
+    name: souverainsuite-nextcloud-data
+  nextcloud-apps:
+    name: souverainsuite-nextcloud-apps
+  nextcloud-config:
+    name: souverainsuite-nextcloud-config
+  nextcloud-assets:
+    name: souverainsuite-nextcloud-assets
+  onlyoffice-data:
+    name: souverainsuite-onlyoffice-data
+  onlyoffice-cache:
+    name: souverainsuite-onlyoffice-cache

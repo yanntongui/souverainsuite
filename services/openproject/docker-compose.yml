@@ -1,0 +1,67 @@
+# OpenProject - Phase 4
+# docker-compose.yml
+
+
+
+services:
+  # ============================================
+  # OPENPROJECT - Gestion de projets
+  # ============================================
+  openproject:
+    image: openproject/community:17
+    container_name: souverainsuite-openproject
+    restart: unless-stopped
+    extra_hosts:
+      - "project.souverainsuite.local:host-gateway"
+    environment:
+      - OPENPROJECT_SECRET_KEY_BASE=${OPENPROJECT_SECRET_KEY:-openproject_secret_change_me}
+      - OPENPROJECT_HTTPS=true
+      - OPENPROJECT_HOST__NAME=project.souverainsuite.local
+      - OPENPROJECT_PORT__NAME=443
+      - DATABASE_URL=postgresql://${OP_DB_USER:-openproject}:${OP_DB_PASSWORD:-openproject_password}@openproject-db:5432/openproject
+      - RAILS_ENV=production
+      - NODE_ENV=production
+    volumes:
+      - openproject-data:/var/lib/openproject
+      - openproject-assets:/var/lib/openproject/assets
+    networks:
+      - souverainsuite-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.openproject.rule=Host(`project.souverainsuite.local`)"
+      - "traefik.http.routers.openproject.entrypoints=websecure"
+      - "traefik.http.routers.openproject.tls=true"
+      - "traefik.http.services.openproject.loadbalancer.server.port=80"
+
+  # ============================================
+  # POSTGRESQL - Base de données OpenProject
+  # ============================================
+  openproject-db:
+    image: postgres:16-alpine
+    container_name: souverainsuite-openproject-db
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=openproject
+      - POSTGRES_USER=${OP_DB_USER:-openproject}
+      - POSTGRES_PASSWORD=${OP_DB_PASSWORD:-openproject_password}
+    volumes:
+      - openproject-db-data:/var/lib/postgresql/data
+    networks:
+      - souverainsuite-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${OP_DB_USER:-openproject}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  souverainsuite-network:
+    external: true
+
+volumes:
+  openproject-data:
+    name: souverainsuite-openproject-data
+  openproject-assets:
+    name: souverainsuite-openproject-assets
+  openproject-db-data:
+    name: souverainsuite-openproject-db

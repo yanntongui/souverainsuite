@@ -1,0 +1,32 @@
+# Dynamic Middlewares for Traefik
+
+http:
+  middlewares:
+    # Security Headers
+    security-headers:
+      headers:
+        browserXssFilter: true
+        contentTypeNosniff: true
+        forceSTSHeader: true
+        stsIncludeSubdomains: true
+        stsPreload: true
+        stsSeconds: 31536000
+        customFrameOptionsValue: "SAMEORIGIN"
+        customRequestHeaders:
+          X-Forwarded-Proto: "https"
+
+    # Compression
+    compress:
+      compress: {}
+
+    # Rate Limiting (optional)
+    rate-limit:
+      rateLimit:
+        average: 100
+        burst: 50
+
+    # Basic Auth for Dashboard (optional)
+    basic-auth:
+      basicAuth:
+        users:
+          - "admin:$apr1$H6uskkkW$IgXLP6ewTrSuBkTrqE8wj/"

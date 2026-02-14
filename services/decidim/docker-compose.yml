@@ -1,0 +1,93 @@
+# Decidim - Phase 6
+# docker-compose.yml
+
+
+
+services:
+  # ============================================
+  # DECIDIM - Participation citoyenne
+  # ============================================
+  decidim:
+    image: decidim/decidim:0.28.1
+    container_name: souverainsuite-decidim
+    restart: unless-stopped
+    extra_hosts:
+      - "participate.souverainsuite.local:host-gateway"
+    environment:
+      - SECRET_KEY_BASE=${DECIDIM_SECRET_KEY:-decidim_secret_change_me}
+      - DATABASE_HOST=decidim-db
+      - DATABASE_USERNAME=decidim
+      - DATABASE_PASSWORD=${DECIDIM_DB_PASSWORD:-decidim_password}
+      - DATABASE_NAME=decidim
+      - RAILS_ENV=production
+      - RAILS_SERVE_STATIC_FILES=true
+      - DECIDIM_HOST=participate.souverainsuite.local
+      - DECIDIM_EMAIL=support@souverainsuite.local
+      - SMTP_DOMAIN=souverainsuite.local
+      - SMTP_HOST=${SMTP_HOST:-localhost}
+      - SMTP_PORT=587
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASSWORD=${SMTP_PASSWORD:-}
+      - SMTP_FROM=noreply@souverainsuite.local
+    volumes:
+      - decidim-public:/app/public
+      - decidim-uploads:/app/storage
+    networks:
+      - souverainsuite-network
+    depends_on:
+      decidim-db:
+        condition: service_healthy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.decidim.rule=Host(`participate.souverainsuite.local`)"
+      - "traefik.http.routers.decidim.entrypoints=websecure"
+      - "traefik.http.routers.decidim.tls=true"
+      - "traefik.http.services.decidim.loadbalancer.server.port=3000"
+
+  # ============================================
+  # POSTGRESQL - Base de données Decidim
+  # ============================================
+  decidim-db:
+    image: postgres:16-alpine
+    container_name: souverainsuite-decidim-db
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=decidim
+      - POSTGRES_USER=decidim
+      - POSTGRES_PASSWORD=${DECIDIM_DB_PASSWORD:-decidim_password}
+    volumes:
+      - decidim-db-data:/var/lib/postgresql/data
+    networks:
+      - souverainsuite-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U decidim"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ============================================
+  # REDIS - Cache Decidim
+  # ============================================
+  decidim-redis:
+    image: redis:7-alpine
+    container_name: souverainsuite-decidim-redis
+    restart: unless-stopped
+    command: redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - decidim-redis-data:/data
+    networks:
+      - souverainsuite-network
+
+networks:
+  souverainsuite-network:
+    external: true
+
+volumes:
+  decidim-public:
+    name: souverainsuite-decidem-public
+  decidim-uploads:
+    name: souverainsuite-decidem-uploads
+  decidim-db-data:
+    name: souverainsuite-decidem-db
+  decidim-redis-data:
+    name: souverainsuite-decidem-redis

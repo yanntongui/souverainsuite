@@ -1,0 +1,75 @@
+# Matrix/Synapse + Element - Phase 3
+# docker-compose.yml
+
+
+
+services:
+  # ============================================
+  # MATRIX SYNAPSE - Serveur de messagerie
+  # ============================================
+  matrix-synapse:
+    image: matrixdotorg/synapse:v1.108.0
+    container_name: souverainsuite-matrix
+    restart: unless-stopped
+    extra_hosts:
+      - "chat.souverainsuite.local:host-gateway"
+    environment:
+      - SYNAPSE_SERVER_NAME=chat.souverainsuite.local
+      - SYNAPSE_REPORT_STATS=no
+      - SYNAPSE_ENABLE_REGISTRATION=true
+      - SYNAPSE_ALLOW_GUEST_ACCESS=true
+      - SYNAPSE_MAX_UPLOAD_SIZE=50M
+      - SYNAPSE_MAX_MEDIA_UPLOAD_SIZE=50M
+      - SYNAPSE_PREVENT_SYNTAX_ERRORS=true
+      - VIRTUAL_PORT=8008
+      - VIRTUAL_HOST=chat.souverainsuite.local
+    volumes:
+      - ./config:/data
+      - matrix-data:/data
+      - matrix-media:/data/media
+    networks:
+      - souverainsuite-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.matrix.rule=Host(`chat.souverainsuite.local`)"
+      - "traefik.http.routers.matrix.entrypoints=websecure"
+      - "traefik.http.routers.matrix.tls=true"
+      - "traefik.http.services.matrix.loadbalancer.server.port=8008"
+
+  # ============================================
+  # ELEMENT WEB - Client Matrix
+  # ============================================
+  element-web:
+    image: vectorim/element-web:v1.11.54
+    container_name: souverainsuite-element
+    restart: unless-stopped
+    extra_hosts:
+      - "chat.souverainsuite.local:host-gateway"
+    environment:
+      - SERVER_NAME=chat.souverainsuite.local
+      - DEFAULT_SERVER_NAME=https://chat.souverainsuite.local
+      - ELEMENT_WEB_DEFAULT_locale=fr
+    volumes:
+      - element-data:/etc/element
+    networks:
+      - souverainsuite-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.element.rule=Host(`chat.souverainsuite.local`)"
+      - "traefik.http.routers.element.entrypoints=websecure"
+      - "traefik.http.routers.element.tls=true"
+      - "traefik.http.routers.element.middlewares=element-stripprefix"
+      - "traefik.http.middlewares.element-stripprefix.stripprefix.prefixes=/element"
+      - "traefik.http.services.element.loadbalancer.server.port=80"
+
+networks:
+  souverainsuite-network:
+    external: true
+
+volumes:
+  matrix-data:
+    name: souverainsuite-matrix-data
+  matrix-media:
+    name: souverainsuite-matrix-media
+  element-data:
+    name: souverainsuite-element-data

@@ -1,0 +1,132 @@
+# Jitsi Meet - Phase 2
+# docker-compose.yml
+
+services:
+  # ============================================
+  # JITSI MEET - Visioconférence
+  # ============================================
+  
+  # Web UI
+  jitsi-web:
+    image: jitsi/web:stable-9819
+    container_name: souverainsuite-jitsi-web
+    restart: unless-stopped
+    extra_hosts:
+      - "meet.souverainsuite.local:host-gateway"
+    environment:
+      - PUBLIC_URL=https://meet.souverainsuite.local
+      - JITSI_SECRET=${JITSI_SECRET:-jitsi_secret_change_me}
+      - ENABLE_AUTH=1
+      - ENABLE_GUESTS=1
+      - AUTH_TYPE=internal
+      - XMPP_DOMAIN=meet.souverainsuite.local
+      - XMPP_AUTH_DOMAIN=auth.meet.souverainsuite.local
+      - XMPP_GUEST_DOMAIN=guest.meet.souverainsuite.local
+      - XMPP_MUC_DOMAIN=muc.meet.souverainsuite.local
+      - XMPP_INTERNAL_MUC_DOMAIN=internal-muc.meet.souverainsuite.local
+      - XMPP_RECORDER_DOMAIN=recorder.meet.souverainsuite.local
+      - JVB_AUTH_USER=jitsi
+      - JVB_AUTH_PASSWORD=${JVB_AUTH_PASSWORD:-jitsi_password}
+      - JICOFO_AUTH_USER=focus
+      - JICOFO_AUTH_PASSWORD=${JICOFO_AUTH_PASSWORD:-focus_password}
+      - TZ=${TZ:-Africa/Abidjan}
+      - MATRIX_UDP_ADDRESS=127.0.0.1
+      - MATRIX_TCP_ADDRESS=127.0.0.1
+      - MATRIX_CROSS_DOMAIN=true
+      - ENABLE_RECORDING=1
+      - ENABLE_SIMULCAST=1
+      - ENABLE_LAYOUTS=1
+      - ENABLE_NO_AUDIO_DETECTION=1
+      - ENABLE_P2P=1
+      - ENABLE_WEBRTC_LOOPBACK_NETWORK=1
+      - DISABLE_DEEP_LINKING=true
+      - ENABLE_CLOSE_PAGE=true
+    volumes:
+      - ./config:/config
+      - ./transcripts:/usr/share/jitsi-meet/transcripts
+    networks:
+      - souverainsuite-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.jitsi.rule=Host(`meet.souverainsuite.local`)"
+      - "traefik.http.routers.jitsi.entrypoints=websecure"
+      - "traefik.http.routers.jitsi.tls=true"
+      - "traefik.http.services.jitsi.loadbalancer.server.port=80"
+
+  # XMPP Server (Prosody)
+  jitsi-xmpp:
+    image: jitsi/prosody:stable-9819
+    container_name: souverainsuite-jitsi-xmpp
+    restart: unless-stopped
+    environment:
+      - PUBLIC_URL=https://meet.souverainsuite.local
+      - JITSI_SECRET=${JITSI_SECRET:-jitsi_secret_change_me}
+      - XMPP_DOMAIN=meet.souverainsuite.local
+      - XMPP_AUTH_DOMAIN=auth.meet.souverainsuite.local
+      - XMPP_GUEST_DOMAIN=guest.meet.souverainsuite.local
+      - XMPP_MUC_DOMAIN=muc.meet.souverainsuite.local
+      - XMPP_INTERNAL_MUC_DOMAIN=internal-muc.meet.souverainsuite.local
+      - XMPP_RECORDER_DOMAIN=recorder.meet.souverainsuite.local
+      - JVB_AUTH_USER=jitsi
+      - JVB_AUTH_PASSWORD=${JVB_AUTH_PASSWORD:-jitsi_password}
+      - JICOFO_AUTH_USER=focus
+      - JICOFO_AUTH_PASSWORD=${JICOFO_AUTH_PASSWORD:-focus_password}
+      - TZ=${TZ:-Africa/Abidjan}
+    volumes:
+      - ./config:/config
+    networks:
+      - souverainsuite-network
+    depends_on:
+      - jitsi-web
+
+  # Jitsi Conference Focus
+  jitsi-jicofo:
+    image: jitsi/jicofo:stable-9819
+    container_name: souverainsuite-jitsi-jicofo
+    restart: unless-stopped
+    environment:
+      - PUBLIC_URL=https://meet.souverainsuite.local
+      - JITSI_SECRET=${JITSI_SECRET:-jitsi_secret_change_me}
+      - XMPP_DOMAIN=meet.souverainsuite.local
+      - XMPP_AUTH_DOMAIN=auth.meet.souverainsuite.local
+      - XMPP_MUC_DOMAIN=muc.meet.souverainsuite.local
+      - XMPP_INTERNAL_MUC_DOMAIN=internal-muc.meet.souverainsuite.local
+      - JICOFO_AUTH_USER=focus
+      - JICOFO_AUTH_PASSWORD=${JICOFO_AUTH_PASSWORD:-focus_password}
+      - TZ=${TZ:-Africa/Abidjan}
+    volumes:
+      - ./config:/config
+    networks:
+      - souverainsuite-network
+    depends_on:
+      - jitsi-xmpp
+
+  # Jitsi Video Bridge
+  jitsi-jvb:
+    image: jitsi/jvb:stable-9819
+    container_name: souverainsuite-jitsi-jvb
+    restart: unless-stopped
+    environment:
+      - PUBLIC_URL=https://meet.souverainsuite.local
+      - JITSI_SECRET=${JITSI_SECRET:-jitsi_secret_change_me}
+      - XMPP_DOMAIN=meet.souverainsuite.local
+      - XMPP_AUTH_DOMAIN=auth.meet.souverainsuite.local
+      - JVB_AUTH_USER=jitsi
+      - JVB_AUTH_PASSWORD=${JVB_AUTH_PASSWORD:-jitsi_password}
+      - JVB_PORT=10000
+      - JVB_TCP_PORT=4443
+      - JVB_TCP_MAPPED_PORT=4443
+      - TZ=${TZ:-Africa/Abidjan}
+    volumes:
+      - ./config:/config
+    ports:
+      - "10000:10000/udp"
+      - "4443:4443/tcp"
+    networks:
+      - souverainsuite-network
+    depends_on:
+      - jitsi-xmpp
+
+networks:
+  souverainsuite-network:
+    external: true

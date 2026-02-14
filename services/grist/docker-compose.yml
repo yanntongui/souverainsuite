@@ -1,0 +1,68 @@
+# Grist - Phase 4
+# docker-compose.yml
+
+
+
+services:
+  # ============================================
+  # GRIST - Bases de données collaboratives
+  # ============================================
+  grist:
+    image: gristlabs/grist:v1.1.1
+    container_name: souverainsuite-grist
+    restart: unless-stopped
+    extra_hosts:
+      - "data.souverainsuite.local:host-gateway"
+    environment:
+      - APP_HOME=https://data.souverainsuite.local
+      - APP_URL_BASE=https://data.souverainsuite.local
+      - DATABASE_URL=postgresql://${GRIST_DB_USER:-grist}:${GRIST_DB_PASSWORD:-grist_password}@grist-db:5432/grist
+      - GRIST_SENTRY_DSN=
+      - GRIST_DEFAULT_EMAIL=admin@souverainsuite.local
+      - GRIST_DEFAULT_ORG=SouverainSuite
+      - WEB_PORT=80
+      - GRIST_SESSION_SECRET=${GRIST_SECRET:-grist_secret_change_me}
+    volumes:
+      - grist-data:/docs
+      - grist-home:/home/grist
+    networks:
+      - souverainsuite-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.grist.rule=Host(`data.souverainsuite.local`)"
+      - "traefik.http.routers.grist.entrypoints=websecure"
+      - "traefik.http.routers.grist.tls=true"
+      - "traefik.http.services.grist.loadbalancer.server.port=80"
+
+  # ============================================
+  # POSTGRESQL - Base de données Grist
+  # ============================================
+  grist-db:
+    image: postgres:16-alpine
+    container_name: souverainsuite-grist-db
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=grist
+      - POSTGRES_USER=${GRIST_DB_USER:-grist}
+      - POSTGRES_PASSWORD=${GRIST_DB_PASSWORD:-grist_password}
+    volumes:
+      - grist-db-data:/var/lib/postgresql/data
+    networks:
+      - souverainsuite-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${GRIST_DB_USER:-grist}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  souverainsuite-network:
+    external: true
+
+volumes:
+  grist-data:
+    name: souverainsuite-grist-data
+  grist-home:
+    name: souverainsuite-grist-home
+  grist-db-data:
+    name: souverainsuite-grist-db

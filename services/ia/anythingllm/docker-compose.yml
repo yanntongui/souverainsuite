@@ -1,0 +1,44 @@
+# AnythingLLM - Phase 5
+# docker-compose.yml
+
+version: '3.8'
+
+services:
+  # ============================================
+  # ANYTHINGLLM - Interface IA
+  # ============================================
+  anythingllm:
+    image: mintplexlabs/anythingllm:latest
+    container_name: souverainsuite-anythingllm
+    restart: unless-stopped
+    extra_hosts:
+      - "ai.souverainsuite.local:host-gateway"
+    environment:
+      - SERVER_URL=https://ai.souverainsuite.local
+      - NODE_ENV=production
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - QDRANT_API_URL=http://qdrant:6333
+      - STORAGE_DIR=/app/server/storage
+      - EMBEDDER_ENDPOINT=http://ollama:11434
+      - JWK_SECRET=${ANYTHINGLLM_SECRET:-anythingllm_secret_change_me}
+    volumes:
+      - anythingllm-storage:/app/server/storage
+    networks:
+      - souverainsuite-network
+    depends_on:
+      - ollama
+      - qdrant
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.anythingllm.rule=Host(`ai.souverainsuite.local`)"
+      - "traefik.http.routers.anythingllm.entrypoints=websecure"
+      - "traefik.http.routers.anythingllm.tls=true"
+      - "traefik.http.services.anythingllm.loadbalancer.server.port:3001"
+
+networks:
+  souverainsuite-network:
+    external: true
+
+volumes:
+  anythingllm-storage:
+    name: souverainsuite-anythingllm-storage

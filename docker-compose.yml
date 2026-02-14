@@ -1,0 +1,185 @@
+# SouverainSuite - Phase 1: Infrastructure Core
+# docker-compose.yml principal
+
+services:
+  # ============================================
+  # TRAEFIK - Reverse Proxy
+  # ============================================
+  traefik:
+    image: traefik:v3.0
+    container_name: souverainsuite-traefik
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "8080:8080"
+    extra_hosts:
+      - "souverainsuite.local:host-gateway"
+      - "auth.souverainsuite.local:host-gateway"
+      - "api.souverainsuite.local:host-gateway"
+      - "traefik.souverainsuite.local:host-gateway"
+    environment:
+      - TRAEFIK_LOG_LEVEL=INFO
+      - TZ=${TZ:-Africa/Abidjan}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./traefik/config/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./traefik/config/dynamic:/etc/traefik/dynamic:ro
+      - traefik-acme:/acme
+    networks:
+      - souverainsuite-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.dashboard.rule=Host(`traefik.souverainsuite.local`)"
+      - "traefik.http.routers.dashboard.service=api@internal"
+      - "traefik.http.routers.dashboard.entrypoints=websecure"
+      - "traefik.http.routers.dashboard.tls=true"
+
+  # ============================================
+  # POSTGRESQL - Base de données
+  # ============================================
+  keycloak-db:
+    image: postgres:16-alpine
+    container_name: souverainsuite-keycloak-db
+    restart: unless-stopped
+    extra_hosts:
+      - "souverainsuite.local:host-gateway"
+      - "auth.souverainsuite.local:host-gateway"
+      - "api.souverainsuite.local:host-gateway"
+      - "traefik.souverainsuite.local:host-gateway"
+    environment:
+      - POSTGRES_DB=keycloak
+      - POSTGRES_USER=${KEYCLOAK_DB_USER:-keycloak}
+      - POSTGRES_PASSWORD=${KEYCLOAK_DB_PASSWORD:-keycloak_secure_password}
+    volumes:
+      - keycloak-db-data:/var/lib/postgresql/data
+    networks:
+      - souverainsuite-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${KEYCLOAK_DB_USER:-keycloak}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ============================================
+  # KEYCLOAK - Authentification SSO
+  # ============================================
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: souverainsuite-keycloak
+    restart: unless-stopped
+    command: start --import-realm
+    extra_hosts:
+      - "souverainsuite.local:host-gateway"
+      - "auth.souverainsuite.local:host-gateway"
+      - "api.souverainsuite.local:host-gateway"
+      - "traefik.souverainsuite.local:host-gateway"
+    environment:
+      - KC_DB=postgres
+      - KC_DB_URL=jdbc:postgresql://keycloak-db:5432/keycloak
+      - KC_DB_USERNAME=${KEYCLOAK_DB_USER:-keycloak}
+      - KC_DB_PASSWORD=${KEYCLOAK_DB_PASSWORD:-keycloak_secure_password}
+      - KC_HOSTNAME_STRICT=false
+      - KC_HOSTNAME_STRICT_HTTPS=false
+      - KC_PROXY=edge
+      - KC_HTTP_ENABLED=true
+      - KC_HTTP_PORT=8080
+      - KC_HTTPS_ENABLED=false
+      - KEYCLOAK_ADMIN=${KEYCLOAK_ADMIN_USER:-admin}
+      - KEYCLOAK_ADMIN_PASSWORD=${KEYCLOAK_ADMIN_PASSWORD:-admin_secure_password}
+      - KC_LOG_LEVEL=INFO
+      - KC_METRICS_ENABLED=true
+      - KC_HEALTH_ENABLED=true
+    volumes:
+      - ./keycloak/data:/opt/keycloak/data/import
+      - ./keycloak/themes/souverain:/opt/keycloak/themes/souverain
+    networks:
+      - souverainsuite-network
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.keycloak.rule=Host(`auth.souverainsuite.local`)"
+      - "traefik.http.routers.keycloak.entrypoints=websecure"
+      - "traefik.http.routers.keycloak.tls=true"
+      - "traefik.http.services.keycloak.loadbalancer.server.port=8080"
+
+  # ============================================
+  # PORTAL BACKEND - API Dart/Frog
+  # ============================================
+  portal-backend:
+    build:
+      context: ./portal/backend
+      dockerfile: Dockerfile
+    container_name: souverainsuite-portal-backend
+    restart: unless-stopped
+    extra_hosts:
+      - "souverainsuite.local:host-gateway"
+      - "auth.souverainsuite.local:host-gateway"
+      - "api.souverainsuite.local:host-gateway"
+      - "traefik.souverainsuite.local:host-gateway"
+    environment:
+      - PORT=8080
+      - KEYCLOAK_URL=http://keycloak:8080
+      - KEYCLOAK_REALM=souverain-suite
+      - KEYCLOAK_CLIENT_ID=portal
+      - KEYCLOAK_CLIENT_SECRET=${KEYCLOAK_CLIENT_SECRET:-secret}
+      - DB_HOST=keycloak-db
+      - DB_PORT=5432
+      - DB_NAME=portal
+      - DB_USER=${PORTAL_DB_USER:-portal}
+      - DB_PASSWORD=${PORTAL_DB_PASSWORD:-portal_secure_password}
+      - JWT_SECRET=${JWT_SECRET:-jwt_secret_key_change_in_production}
+    networks:
+      - souverainsuite-network
+    depends_on:
+      - keycloak
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.portal-backend.rule=Host(`api.souverainsuite.local`)"
+      - "traefik.http.routers.portal-backend.entrypoints=websecure"
+      - "traefik.http.routers.portal-backend.tls=true"
+      - "traefik.http.services.portal-backend.loadbalancer.server.port=8080"
+
+  # ============================================
+  # PORTAL FRONTEND - Application Flutter Web
+  # ============================================
+  portal-frontend:
+    build:
+      context: ./portal/frontend
+      dockerfile: Dockerfile
+    container_name: souverainsuite-portal-frontend
+    restart: unless-stopped
+    extra_hosts:
+      - "souverainsuite.local:host-gateway"
+      - "auth.souverainsuite.local:host-gateway"
+      - "api.souverainsuite.local:host-gateway"
+      - "traefik.souverainsuite.local:host-gateway"
+    environment:
+      - FLUTTER_ENV=production
+      - API_URL=https://api.souverainsuite.local
+      - KEYCLOAK_URL=http://keycloak:8080
+      - KEYCLOAK_REALM=souverain-suite
+      - KEYCLOAK_CLIENT_ID=portal
+    networks:
+      - souverainsuite-network
+    depends_on:
+      - portal-backend
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.portal.rule=Host(`souverainsuite.local`)"
+      - "traefik.http.routers.portal.entrypoints=websecure"
+      - "traefik.http.routers.portal.tls=true"
+      - "traefik.http.services.portal.loadbalancer.server.port=80"
+
+networks:
+  souverainsuite-network:
+    name: souverainsuite-network
+    driver: bridge
+
+volumes:
+  traefik-acme:
+    name: souverainsuite-traefik-acme
+  keycloak-db-data:
+    name: souverainsuite-keycloak-db

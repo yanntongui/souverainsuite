@@ -1,0 +1,74 @@
+# Framaforms - Phase 6
+# docker-compose.yml
+
+
+
+services:
+  # ============================================
+  # FRAMAFORMS - Formulaires administratifs
+  # ============================================
+  framaforms:
+    image: framaforms/framaforms:latest
+    container_name: souverainsuite-framaforms
+    restart: unless-stopped
+    extra_hosts:
+      - "forms.souverainsuite.local:host-gateway"
+    environment:
+      - FRAMA_FORMS_DOMAIN=forms.souverainsuite.local
+      - FRAMA_FORMS_SITE_URL=https://forms.souverainsuite.local
+      - DRUPAL_DB_TYPE=pgsql
+      - DRUPAL_DB_HOST=framaforms-db
+      - DRUPAL_DB_NAME=framaforms
+      - DRUPAL_DB_USER=framaforms
+      - DRUPAL_DB_PASSWORD=${FRAMAFORMS_DB_PASSWORD:-framaforms_password}
+      - DRUPAL_HASH_SALT=${DRUPAL_HASH_SALT:-drupal_salt_change_me}
+      - PHP_MEMORY_LIMIT=512M
+      - PHP_UPLOAD_MAX_FILESIZE=100M
+      - PHP_POST_MAX_SIZE=100M
+    volumes:
+      - framaforms-files:/var/www/html/sites/default/files
+      - framaforms-config:/var/www/html/sites/default
+    networks:
+      - souverainsuite-network
+    depends_on:
+      framaforms-db:
+        condition: service_healthy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.framaforms.rule=Host(`forms.souverainsuite.local`)"
+      - "traefik.http.routers.framaforms.entrypoints=websecure"
+      - "traefik.http.routers.framaforms.tls=true"
+      - "traefik.http.services.framaforms.loadbalancer.server.port:80"
+
+  # ============================================
+  # POSTGRESQL - Base de données Framaforms
+  # ============================================
+  framaforms-db:
+    image: postgres:16-alpine
+    container_name: souverainsuite-framaforms-db
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=framaforms
+      - POSTGRES_USER=framaforms
+      - POSTGRES_PASSWORD=${FRAMAFORMS_DB_PASSWORD:-framaforms_password}
+    volumes:
+      - framaforms-db-data:/var/lib/postgresql/data
+    networks:
+      - souverainsuite-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U framaforms"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  souverainsuite-network:
+    external: true
+
+volumes:
+  framaforms-files:
+    name: souverainsuite-framaforms-files
+  framaforms-config:
+    name: souverainsuite-framaforms-config
+  framaforms-db-data:
+    name: souverainsuite-framaforms-db
